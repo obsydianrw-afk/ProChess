@@ -3,13 +3,23 @@ name: Flutter Android build
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, feature/screen-capture-foundation]
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build offline chess recognition assets
+        working-directory: recognizer
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
