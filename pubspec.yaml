@@ -1,7 +1,7 @@
 name: prochess
 description: ProChess V1 - chess study and analysis workspace.
 publish_to: "none"
-version: 0.3.0+3
+version: 0.4.0+4
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
@@ -11,6 +11,7 @@ dependencies:
     sdk: flutter
   image_picker: ^1.1.2
   stockfish: ^1.8.1
+  webview_flutter: ^4.10.0
 
 dev_dependencies:
   flutter_test:
@@ -19,3 +20,7 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/chess_recognition/
+    - assets/chess_recognition/models/
+    - assets/chess_recognition/ort/
