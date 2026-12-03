@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -219,10 +219,6 @@ class _AnalysisHomePageState extends State<AnalysisHomePage> {
     setState(() => _engineStatus = 'Uruchamianie Stockfisha…');
     try {
       final engine = Stockfish();
-      if (engine == null) {
-        setState(() => _engineStatus = 'Stockfish jest już uruchomiony');
-        return;
-      }
       _stockfish = engine;
       _engineSubscription = engine.stdout.listen((line) {
         if (!mounted) return;
