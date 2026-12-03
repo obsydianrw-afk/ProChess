@@ -2,6 +2,7 @@ import { createRecognizer, resolveOrientation, placementToFen } from "@scoriiu/f
 import * as ort from "onnxruntime-web";
 
 ort.env.wasm.wasmPaths = "./ort/";
+ort.env.wasm.numThreads = 1;
 const recognizer = createRecognizer({
   modelUrl: "./models/chess-tiles-v2.onnx",
   wasmPaths: "./ort/",
