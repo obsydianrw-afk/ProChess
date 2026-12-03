@@ -11,7 +11,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          repository: ${{ github.repository }}
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -23,9 +25,12 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-      - name: Generate Android platform scaffold
+      - name: Generate Android platform scaffold and overlay native screen capture
         run: |
           flutter create --platforms=android --project-name prochess --org dev.prochess /tmp/prochess_platform
+          cp -R android/app/src/main/kotlin/dev /tmp/prochess_platform/android/app/src/main/kotlin/
+          cp android/app/src/main/AndroidManifest.xml /tmp/prochess_platform/android/app/src/main/AndroidManifest.xml
+          rm -rf android
           cp -R /tmp/prochess_platform/android ./android
       - name: Resolve packages
         run: flutter pub get
