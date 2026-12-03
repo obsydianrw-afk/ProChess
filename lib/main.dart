@@ -49,6 +49,7 @@ class _AnalysisHomePageState extends State<AnalysisHomePage> {
   String _sideToMove = 'w';
   String? _lastLivePlacement;
   String? _lastAnalyzedFen;
+  int _analysisRequestId = 0;
   StreamSubscription<String>? _engineSubscription;
   File? _screenshot;
   String? _pendingImageData;
@@ -188,7 +189,6 @@ class _AnalysisHomePageState extends State<AnalysisHomePage> {
       final mean = ((result['meanConfidence'] as num?) ?? 0).toDouble();
       final minimum = ((result['minConfidence'] as num?) ?? 0).toDouble();
       final shouldAutoAnalyse = reliable && _liveCapture && fen != _lastAnalyzedFen;
-      if (shouldAutoAnalyse) _lastAnalyzedFen = fen;
       setState(() {
         _recognizing = false;
         if (reliable) _fenController.text = fen;
@@ -208,7 +208,14 @@ class _AnalysisHomePageState extends State<AnalysisHomePage> {
   }
 
   Future<void> _startStockfish() async {
-    if (_stockfish != null) return;
+    final existing = _stockfish;
+    if (existing != null) {
+      for (var i = 0; i < 80; i++) {
+        if (existing.state.value == StockfishState.ready) return;
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+      }
+      throw StateError('Stockfish nie osiągnął stanu ready');
+    }
     setState(() => _engineStatus = 'Uruchamianie Stockfisha…');
     try {
       final engine = Stockfish();
@@ -271,12 +278,14 @@ class _AnalysisHomePageState extends State<AnalysisHomePage> {
   }
 
   Future<void> _analyse() async {
+    final requestId = ++_analysisRequestId;
     final fen = _fenController.text.trim();
     if (!_isValidFen(fen)) {
       setState(() => _analysis = 'Nieprawidłowy FEN. Sprawdź 8 rzędów i pola FEN.');
       return;
     }
     await _startStockfish();
+    if (requestId != _analysisRequestId) return;
     final engine = _stockfish;
     if (engine == null || engine.state.value != StockfishState.ready) return;
     setState(() {
@@ -284,6 +293,7 @@ class _AnalysisHomePageState extends State<AnalysisHomePage> {
       _analysis = 'Stockfish analizuje pozycję…';
     });
     if (_thinking) engine.stdin = 'stop';
+    _lastAnalyzedFen = fen;
     engine.stdin = 'setoption name MultiPV value 3';
     engine.stdin = 'position fen $fen';
     engine.stdin = 'go depth 14';
