@@ -97,6 +97,11 @@ class ScreenCaptureService : Service() {
                 image.close()
             }
         }, handler)
+        projection?.registerCallback(object : MediaProjection.Callback() {
+            override fun onStop() {
+                stopCapture()
+            }
+        }, handler)
         virtualDisplay = projection?.createVirtualDisplay(
             "ProChessLiveBoard",
             width,
@@ -107,11 +112,6 @@ class ScreenCaptureService : Service() {
             null,
             handler
         )
-        projection?.registerCallback(object : MediaProjection.Callback() {
-            override fun onStop() {
-                stopCapture()
-            }
-        }, handler)
         ScreenCaptureBridge.emitStatus("Przechwytywanie działa")
     }
 
