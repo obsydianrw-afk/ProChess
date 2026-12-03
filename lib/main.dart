@@ -288,11 +288,12 @@ class _AnalysisHomePageState extends State<AnalysisHomePage> {
     if (requestId != _analysisRequestId) return;
     final engine = _stockfish;
     if (engine == null || engine.state.value != StockfishState.ready) return;
+    final wasThinking = _thinking;
+    if (wasThinking) engine.stdin = 'stop';
     setState(() {
       _thinking = true;
       _analysis = 'Stockfish analizuje pozycję…';
     });
-    if (_thinking) engine.stdin = 'stop';
     _lastAnalyzedFen = fen;
     engine.stdin = 'setoption name MultiPV value 3';
     engine.stdin = 'position fen $fen';
