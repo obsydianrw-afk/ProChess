@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:stockfish/stockfish.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
 void main() => runApp(const ProChessApp());
 
@@ -37,22 +39,126 @@ class _AnalysisHomePageState extends State<AnalysisHomePage> {
     text: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
   );
   final _picker = ImagePicker();
+  late final WebViewController _recognizerController;
   Stockfish? _stockfish;
   StreamSubscription<String>? _engineSubscription;
   File? _screenshot;
+  String? _pendingImageData;
   String _engineStatus = 'Silnik nieuruchomiony';
   String _analysis = '';
-  String _captureStatus = 'Wybierz zapisany zrzut ekranu do analizy';
+  String _captureStatus = 'Wczytaj zrzut ekranu z widoczną szachownicą.';
+  String _recognitionDetails = '';
+  bool _recognizerLoaded = false;
+  bool _recognizing = false;
   bool _thinking = false;
 
+  @override
+  void initState() {
+    super.initState();
+    _recognizerController = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..addJavaScriptChannel(
+        'ProChess',
+        onMessageReceived: _handleRecognitionMessage,
+      )
+      ..setNavigationDelegate(
+        NavigationDelegate(
+          onPageFinished: (_) {
+            _recognizerLoaded = true;
+            final pending = _pendingImageData;
+            if (pending != null) {
+              _pendingImageData = null;
+              _runRecognition(pending);
+            }
+          },
+        ),
+      );
+    _loadRecognizer();
+  }
+
+  Future<void> _loadRecognizer() async {
+    try {
+      await _recognizerController.loadFlutterAsset(
+        'assets/chess_recognition/index.html',
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _captureStatus = 'Nie udało się uruchomić modułu rozpoznawania: $error';
+      });
+    }
+  }
+
   Future<void> _pickScreenshot() async {
-    final file = await _picker.pickImage(source: ImageSource.gallery);
+    final file = await _picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 95,
+    );
     if (file == null) return;
+    final bytes = await file.readAsBytes();
+    final extension = file.name.toLowerCase().split('.').last;
+    final mime = extension == 'png' ? 'image/png' : 'image/jpeg';
+    final dataUrl = 'data:$mime;base64,${base64Encode(bytes)}';
     setState(() {
       _screenshot = File(file.path);
-      _captureStatus =
-          'Zrzut wczytany. Automatyczne rozpoznawanie figur wymaga jeszcze modelu CV.';
+      _recognitionDetails = '';
+      _captureStatus = 'Analizuję obraz lokalnie na urządzeniu…';
+      _recognizing = true;
     });
+    if (_recognizerLoaded) {
+      await _runRecognition(dataUrl);
+    } else {
+      _pendingImageData = dataUrl;
+    }
+  }
+
+  Future<void> _runRecognition(String dataUrl) async {
+    try {
+      await _recognizerController.runJavaScript(
+        'window.proChessScan(${jsonEncode(dataUrl)});',
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _recognizing = false;
+        _captureStatus = 'Błąd rozpoznawania: $error';
+      });
+    }
+  }
+
+  void _handleRecognitionMessage(JavaScriptMessage message) {
+    if (!mounted) return;
+    try {
+      final result = jsonDecode(message.message) as Map<String, dynamic>;
+      if (result['ok'] != true) {
+        setState(() {
+          _recognizing = false;
+          _captureStatus = result['error']?.toString() ??
+              'Nie udało się odczytać szachownicy.';
+        });
+        return;
+      }
+      final fen = result['fen'] as String;
+      final reliable = result['reliable'] == true;
+      final mean = ((result['meanConfidence'] as num?) ?? 0).toDouble();
+      final minimum = ((result['minConfidence'] as num?) ?? 0).toDouble();
+      setState(() {
+        _recognizing = false;
+        _fenController.text = fen;
+        _captureStatus = reliable
+            ? 'Rozpoznano szachownicę. Sprawdź jeszcze stronę na ruchu i prawa roszady.'
+            : 'Odczyt jest niepewny. Popraw pozycję przed analizą!';
+        _recognitionDetails =
+            'Pewność średnia: ${(mean * 100).toStringAsFixed(1)}% · '
+            'najsłabsze pole: ${(minimum * 100).toStringAsFixed(1)}% · '
+            'widok: ${result['orientation'] ?? 'biały od dołu'}';
+      });
+    } catch (error) {
+      setState(() {
+        _recognizing = false;
+        _captureStatus = 'Nieprawidłowa odpowiedź modułu rozpoznawania: $error';
+      });
+    }
   }
 
   Future<void> _startStockfish() async {
@@ -160,100 +266,117 @@ class _AnalysisHomePageState extends State<AnalysisHomePage> {
             ),
           ],
         ),
-        body: ListView(
-          padding: const EdgeInsets.all(16),
+        body: Stack(
           children: [
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('ZDJĘCIE / ZRZUT EKRANU',
-                        style: TextStyle(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 8),
-                    Text(_captureStatus),
-                    const SizedBox(height: 12),
-                    FilledButton.icon(
-                      onPressed: _pickScreenshot,
-                      icon: const Icon(Icons.image_search),
-                      label: const Text('Wczytaj zrzut ekranu'),
+            ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('ROZPOZNAWANIE SZACHOWNICY',
+                            style: TextStyle(fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 8),
+                        Text(_captureStatus),
+                        if (_recognitionDetails.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text(_recognitionDetails,
+                              style: const TextStyle(color: Colors.lightBlueAccent)),
+                        ],
+                        const SizedBox(height: 12),
+                        FilledButton.icon(
+                          onPressed: _recognizing ? null : _pickScreenshot,
+                          icon: const Icon(Icons.document_scanner),
+                          label: Text(_recognizing
+                              ? 'Rozpoznaję…'
+                              : 'Wczytaj i rozpoznaj zrzut ekranu'),
+                        ),
+                        if (_screenshot != null) ...[
+                          const SizedBox(height: 12),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: Image.file(_screenshot!, fit: BoxFit.contain),
+                          ),
+                        ],
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Rozpoznawanie działa lokalnie i offline. Zrzut ekranu nie jest wysyłany na serwer. '
+                          'Obraz nie zawiera informacji o ruchu, historii ani prawach roszady — sprawdź je przed analizą.',
+                          style: TextStyle(color: Colors.orangeAccent),
+                        ),
+                      ],
                     ),
-                    if (_screenshot != null) ...[
-                      const SizedBox(height: 12),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: Image.file(_screenshot!, fit: BoxFit.contain),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('POZYCJA FEN',
+                            style: TextStyle(fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: _fenController,
+                          minLines: 2,
+                          maxLines: 3,
+                          decoration: const InputDecoration(
+                            border: OutlineInputBorder(),
+                            hintText: 'Rozpoznany FEN lub wklej własny',
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        FilledButton.icon(
+                          onPressed: _thinking || _recognizing ? null : _analyse,
+                          icon: const Icon(Icons.analytics),
+                          label: Text(_thinking ? 'Analizuję…' : 'Analizuj Stockfishem'),
+                        ),
+                        const SizedBox(height: 12),
+                        SelectableText(
+                          _analysis.isEmpty ? 'Wyniki analizy pojawią się tutaj.' : _analysis,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const Text('SILNIKI', style: TextStyle(fontWeight: FontWeight.bold)),
+                const Card(
+                  child: Column(
+                    children: [
+                      ListTile(
+                        leading: Icon(Icons.memory, color: Colors.lightBlue),
+                        title: Text('ProChess V1'),
+                        subtitle: Text('Własny silnik — kolejny etap implementacji'),
+                      ),
+                      Divider(height: 1),
+                      ListTile(
+                        leading: Icon(Icons.bolt, color: Colors.green),
+                        title: Text('Stockfish'),
+                        subtitle: Text('Zintegrowany silnik UCI na urządzeniu'),
+                      ),
+                      Divider(height: 1),
+                      ListTile(
+                        leading: Icon(Icons.psychology, color: Colors.purple),
+                        title: Text('Silnik 3 / ChatGPT / Claude'),
+                        subtitle: Text('Wymagają osobnych silników lub kluczy API'),
                       ),
                     ],
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Uwaga: obraz jest wczytywany lokalnie. Rozpoznawanie '
-                      'szachownicy i figur przez model AI nie jest jeszcze '
-                      'podłączone — nie będziemy zgadywać pozycji.',
-                      style: TextStyle(color: Colors.orangeAccent),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
-            const SizedBox(height: 12),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('POZYCJA FEN',
-                        style: TextStyle(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: _fenController,
-                      minLines: 2,
-                      maxLines: 3,
-                      decoration: const InputDecoration(
-                        border: OutlineInputBorder(),
-                        hintText: 'Wklej FEN pozycji do analizy',
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    FilledButton.icon(
-                      onPressed: _thinking ? null : _analyse,
-                      icon: const Icon(Icons.analytics),
-                      label: Text(_thinking ? 'Analizuję…' : 'Analizuj Stockfishem'),
-                    ),
-                    const SizedBox(height: 12),
-                    SelectableText(
-                      _analysis.isEmpty ? 'Wyniki analizy pojawią się tutaj.' : _analysis,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            const Text('SILNIKI', style: TextStyle(fontWeight: FontWeight.bold)),
-            const Card(
-              child: Column(
-                children: [
-                  ListTile(
-                    leading: Icon(Icons.memory, color: Colors.lightBlue),
-                    title: Text('ProChess V1'),
-                    subtitle: Text('Własny silnik — kolejny etap implementacji'),
-                  ),
-                  Divider(height: 1),
-                  ListTile(
-                    leading: Icon(Icons.bolt, color: Colors.green),
-                    title: Text('Stockfish'),
-                    subtitle: Text('Zintegrowany silnik UCI na urządzeniu'),
-                  ),
-                  Divider(height: 1),
-                  ListTile(
-                    leading: Icon(Icons.psychology, color: Colors.purple),
-                    title: Text('Silnik 3 / ChatGPT / Claude'),
-                    subtitle: Text('Wymagają osobnych silników lub kluczy API'),
-                  ),
-                ],
-              ),
+            Positioned(
+              left: 0,
+              top: 0,
+              width: 1,
+              height: 1,
+              child: WebViewWidget(controller: _recognizerController),
             ),
           ],
         ),
