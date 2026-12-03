@@ -6,8 +6,8 @@
     "build": "node build.mjs"
   },
   "dependencies": {
-    "@scoriiu/fenshot": "^1.0.0",
-    "onnxruntime-web": "^1.21.0"
+    "@scoriiu/fenshot": "^0.1.8",
+    "onnxruntime-web": "^1.26.0"
   },
   "devDependencies": {
     "esbuild": "^0.24.0"
