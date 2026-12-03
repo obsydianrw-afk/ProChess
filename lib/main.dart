@@ -97,7 +97,7 @@ class _AnalysisHomePageState extends State<AnalysisHomePage> {
     if (file == null) return;
     final bytes = await file.readAsBytes();
     final extension = file.name.toLowerCase().split('.').last;
-    final mime = extension == 'png' ? 'image/png' : 'image/jpeg';
+    final mime = extension == 'png'\n        ? 'image/png'\n        : extension == 'webp'\n            ? 'image/webp'\n            : 'image/jpeg';
     final dataUrl = 'data:$mime;base64,${base64Encode(bytes)}';
     setState(() {
       _screenshot = File(file.path);
