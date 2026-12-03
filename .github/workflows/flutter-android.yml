@@ -41,7 +41,7 @@ jobs:
         run: flutter analyze
       - name: Patch legacy Stockfish Flutter Plus Android Gradle configuration
         run: |
-          STOCKFISH_GRADLE="$(find "$PUB_CACHE/hosted/pub.dev" -path '*/stockfish_flutter_plus-*/android/build.gradle' -print -quit)"
+          STOCKFISH_GRADLE="$PUB_CACHE/hosted/pub.dev/stockfish_flutter_plus-1.0.1/android/build.gradle"
           test -n "$STOCKFISH_GRADLE"
           echo "Patching $STOCKFISH_GRADLE"
           python3 - "$STOCKFISH_GRADLE" <<'PY'
