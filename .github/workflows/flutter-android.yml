@@ -35,6 +35,18 @@ jobs:
           cp android/app/src/main/AndroidManifest.xml /tmp/prochess_platform/android/app/src/main/AndroidManifest.xml
           rm -rf android
           cp -R /tmp/prochess_platform/android ./android
+      - name: Restrict Android packaging to ARM64
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path('android/app/build.gradle')
+          source = path.read_text()
+          marker = '    defaultConfig {'
+          assert marker in source
+          source = source.replace(marker, marker + '\n        ndk { abiFilters "arm64-v8a" }', 1)
+          path.write_text(source)
+          assert 'abiFilters "arm64-v8a"' in path.read_text()
+          PY
       - name: Resolve packages
         run: flutter pub get
       - name: Analyze
