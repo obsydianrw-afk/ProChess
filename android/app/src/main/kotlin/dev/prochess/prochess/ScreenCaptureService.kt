@@ -124,7 +124,10 @@ class ScreenCaptureService : Service() {
         val paddedWidth = image.width + rowPadding / pixelStride
         val padded = Bitmap.createBitmap(paddedWidth, image.height, Bitmap.Config.ARGB_8888)
         buffer.rewind()
-        padded.copyPixelsFromBuffer(buffer)
+        val paddedBytes = ByteArray(rowStride * image.height)
+        val available = minOf(buffer.remaining(), paddedBytes.size)
+        buffer.get(paddedBytes, 0, available)
+        padded.copyPixelsFromBuffer(ByteBuffer.wrap(paddedBytes))
         val bitmap = Bitmap.createBitmap(padded, 0, 0, image.width, image.height)
         padded.recycle()
         val scale = minOf(1.0, MAX_FRAME_WIDTH.toDouble() / bitmap.width)
