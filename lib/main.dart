@@ -101,7 +101,7 @@ class _AnalysisHomePageState extends State<AnalysisHomePage> {
     if (!mounted) return;
     if (event is Map) {
       final type = event['type']?.toString();
-      if (type == 'status' || type == 'error') setState(() => _captureStatus = event['message']?.toString() ?? 'Przechwytywanie ekranu');
+      if (type == 'status' || type == 'error') setState(() { _captureStatus = event['message']?.toString() ?? 'Przechwytywanie ekranu'; if (_captureStatus.contains('zatrzymane')) _liveCapture = false; });
       return;
     }
     if (event is! Uint8List || _liveScanBusy || _recognizing) return;
