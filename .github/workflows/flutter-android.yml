@@ -1,0 +1,86 @@
+name: Flutter Android build
+
+on:
+  pull_request:
+  push:
+    branches: [main, feature/screen-capture-foundation]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure Git for this SHA-256 repository
+        run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build offline chess recognition assets
+        working-directory: recognizer
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Generate Android platform scaffold and overlay native screen capture
+        run: |
+          flutter create --platforms=android --project-name prochess --org dev.prochess /tmp/prochess_platform
+          cp -R android/app/src/main/kotlin/dev /tmp/prochess_platform/android/app/src/main/kotlin/
+          cp android/app/src/main/AndroidManifest.xml /tmp/prochess_platform/android/app/src/main/AndroidManifest.xml
+          rm -rf android
+          cp -R /tmp/prochess_platform/android ./android
+      - name: Restrict Android packaging to ARM64
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          candidates = [Path('android/app/build.gradle.kts'), Path('android/app/build.gradle')]
+          path = next((candidate for candidate in candidates if candidate.exists()), None)
+          assert path is not None, 'Flutter Android app Gradle file not found'
+          source = path.read_text()
+          marker = '    defaultConfig {'
+          assert marker in source
+          abi_config = '        ndk { abiFilters += "arm64-v8a" }' if path.suffix == '.kts' else '        ndk { abiFilters "arm64-v8a" }'
+          if path.suffix == '.kts':
+              packaging = '    packaging {\n        jniLibs {\n            excludes += setOf("lib/armeabi-v7a/libstockfish.so", "lib/x86_64/libstockfish.so")\n        }\n    }\n'
+          else:
+              packaging = '    packaging {\n        jniLibs {\n            excludes += ["lib/armeabi-v7a/libstockfish.so", "lib/x86_64/libstockfish.so"]\n        }\n    }\n'
+          source = source.replace(marker, packaging + marker + '\n' + abi_config, 1)
+          path.write_text(source)
+          assert 'arm64-v8a' in path.read_text()
+          assert 'lib/x86_64/libstockfish.so' in path.read_text()
+          print(f'ARM64 ABI filter and native-library exclusions added to {path}')
+          PY
+      - name: Resolve packages
+        run: flutter pub get
+      - name: Analyze
+        run: flutter analyze
+      - name: Patch legacy Stockfish Flutter Plus Android Gradle configuration
+        run: |
+          STOCKFISH_GRADLE="$PUB_CACHE/hosted/pub.dev/stockfish_flutter_plus-1.0.1/android/build.gradle"
+          test -n "$STOCKFISH_GRADLE"
+          echo "Patching $STOCKFISH_GRADLE"
+          python3 - "$STOCKFISH_GRADLE" <<'PY'
+          from pathlib import Path
+          import sys
+          path = Path(sys.argv[1])
+          source = path.read_text()
+          source = source.replace('jcenter()', 'mavenCentral()')
+          source = source.replace("classpath 'com.android.tools.build:gradle:3.5.0'", '')
+          path.write_text(source)
+          assert 'jcenter()' not in path.read_text()
+          PY
+          grep -nE 'repositories|mavenCentral|jcenter|classpath' "$STOCKFISH_GRADLE"
+      - name: Build release APK
+        run: |
+          flutter build apk --release --target-platform android-arm64
+          cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/ProChess_V1_arm64.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prochess-v1-apk
+          path: build/app/outputs/flutter-apk/ProChess_V1_arm64.apk
