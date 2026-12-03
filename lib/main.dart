@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:stockfish/stockfish.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -41,6 +43,10 @@ class _AnalysisHomePageState extends State<AnalysisHomePage> {
   final _picker = ImagePicker();
   late final WebViewController _recognizerController;
   Stockfish? _stockfish;
+  StreamSubscription<dynamic>? _screenFramesSubscription;
+  bool _liveCapture = false;
+  bool _liveScanBusy = false;
+  String _sideToMove = 'w';
   StreamSubscription<String>? _engineSubscription;
   File? _screenshot;
   String? _pendingImageData;
@@ -73,6 +79,7 @@ class _AnalysisHomePageState extends State<AnalysisHomePage> {
           },
         ),
       );
+    _screenFramesSubscription = const EventChannel('prochess/screen_frames').receiveBroadcastStream().listen(_handleScreenFrame, onError: (Object error) { if (mounted) setState(() => _captureStatus = 'Błąd przechwytywania: $error'); });
     _loadRecognizer();
   }
 
@@ -89,6 +96,31 @@ class _AnalysisHomePageState extends State<AnalysisHomePage> {
     }
   }
 
+  void _handleScreenFrame(dynamic event) {
+    if (!mounted) return;
+    if (event is Map) {
+      final type = event['type']?.toString();
+      if (type == 'status' || type == 'error') setState(() => _captureStatus = event['message']?.toString() ?? 'Przechwytywanie ekranu');
+      return;
+    }
+    if (event is! Uint8List || _liveScanBusy || _recognizing) return;
+    _liveScanBusy = true;
+    final dataUrl = 'data:image/jpeg;base64,' + base64Encode(event);
+    if (_recognizerLoaded) { _runRecognition(dataUrl); } else { _pendingImageData = dataUrl; }
+  }
+
+  Future<void> _startLiveCapture() async {
+    try {
+      final started = await const MethodChannel('prochess/screen_capture').invokeMethod<bool>('start');
+      if (!mounted) return;
+      setState(() { _liveCapture = started == true; _captureStatus = _liveCapture ? 'Obserwowanie aktywne. Otwórz Chess.com lub Lichess; plansza będzie odczytywana co około 2 sekundy.' : 'Nie udzielono zgody na przechwytywanie ekranu.'; });
+    } catch (error) { if (mounted) setState(() => _captureStatus = 'Nie można uruchomić obserwowania: $error'); }
+  }
+
+  Future<void> _stopLiveCapture() async {
+    try { await const MethodChannel('prochess/screen_capture').invokeMethod<bool>('stop'); }
+    finally { if (mounted) setState(() { _liveCapture = false; _liveScanBusy = false; _captureStatus = 'Obserwowanie ekranu zatrzymane.'; }); }
+  }
   Future<void> _pickScreenshot() async {
     final file = await _picker.pickImage(
       source: ImageSource.gallery,
@@ -115,7 +147,7 @@ class _AnalysisHomePageState extends State<AnalysisHomePage> {
   Future<void> _runRecognition(String dataUrl) async {
     try {
       await _recognizerController.runJavaScript(
-        'window.proChessScan(${jsonEncode(dataUrl)});',
+        'window.proChessScan(' + jsonEncode(dataUrl) + ', ' + jsonEncode(_sideToMove) + ');',
       );
     } catch (error) {
       if (!mounted) return;
@@ -128,6 +160,7 @@ class _AnalysisHomePageState extends State<AnalysisHomePage> {
 
   void _handleRecognitionMessage(JavaScriptMessage message) {
     if (!mounted) return;
+    _liveScanBusy = false;
     try {
       final result = jsonDecode(message.message) as Map<String, dynamic>;
       if (result['ok'] != true) {
@@ -144,10 +177,8 @@ class _AnalysisHomePageState extends State<AnalysisHomePage> {
       final minimum = ((result['minConfidence'] as num?) ?? 0).toDouble();
       setState(() {
         _recognizing = false;
-        _fenController.text = fen;
-        _captureStatus = reliable
-            ? 'Rozpoznano szachownicę. Sprawdź jeszcze stronę na ruchu i prawa roszady.'
-            : 'Odczyt jest niepewny. Popraw pozycję przed analizą!';
+        if (reliable) _fenController.text = fen;
+        _captureStatus = reliable ? (_liveCapture ? 'Pozycja odczytana na żywo. Po kolejnym ruchu FEN zostanie odświeżony.' : 'Rozpoznano szachownicę. Sprawdź stronę na ruchu i prawa roszady.') : 'Odczyt niepewny. Nie aktualizuję FEN.';
         _recognitionDetails =
             'Pewność średnia: ${(mean * 100).toStringAsFixed(1)}% · '
             'najsłabsze pole: ${(minimum * 100).toStringAsFixed(1)}% · '
@@ -246,6 +277,7 @@ class _AnalysisHomePageState extends State<AnalysisHomePage> {
   void dispose() {
     _fenController.dispose();
     _engineSubscription?.cancel();
+    _screenFramesSubscription?.cancel();
     _stockfish?.dispose();
     super.dispose();
   }
