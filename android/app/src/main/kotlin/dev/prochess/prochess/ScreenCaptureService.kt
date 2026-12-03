@@ -3,6 +3,7 @@ package dev.prochess.prochess
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -39,10 +40,13 @@ class ScreenCaptureService : Service() {
             return START_NOT_STICKY
         }
         createNotificationChannel()
-        val notification = Notification.Builder(this, CHANNEL_ID)
+        val notificationBuilder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL_ID) else Notification.Builder(this)
+        val openApp = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val notification = notificationBuilder
             .setContentTitle("ProChess — obserwowanie szachownicy")
             .setContentText("Ekran jest analizowany lokalnie. Dotknij, aby wrócić do ProChess.")
             .setSmallIcon(android.R.drawable.ic_menu_camera)
+            .setContentIntent(openApp)
             .setOngoing(true)
             .build()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -161,7 +165,7 @@ class ScreenCaptureService : Service() {
         worker = null
         handler = null
         ScreenCaptureBridge.emitStatus("Przechwytywanie zatrzymane")
-        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopForeground(true)
         stopSelf()
     }
 
