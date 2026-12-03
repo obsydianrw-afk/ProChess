@@ -319,6 +319,29 @@ class _AnalysisHomePageState extends State<AnalysisHomePage> {
                               style: const TextStyle(color: Colors.lightBlueAccent)),
                         ],
                         const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(child: FilledButton.icon(
+                              onPressed: _liveCapture ? null : _startLiveCapture,
+                              icon: const Icon(Icons.screen_share),
+                              label: const Text('Obserwuj ekran na żywo'),
+                            )),
+                            const SizedBox(width: 8),
+                            IconButton.filledTonal(
+                              onPressed: _liveCapture ? _stopLiveCapture : null,
+                              icon: const Icon(Icons.stop),
+                              tooltip: 'Zatrzymaj obserwowanie',
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'Android poprosi o zgodę na udostępnianie ekranu i pokaże stałe powiadomienie. '
+                          'Po udzieleniu zgody możesz przejść do Chess.com lub Lichess. '
+                          'ProChess odczytuje ekran lokalnie co około 2 sekundy.',
+                          style: TextStyle(color: Colors.lightBlueAccent),
+                        ),
+                        const SizedBox(height: 12),
                         FilledButton.icon(
                           onPressed: _recognizing ? null : _pickScreenshot,
                           icon: const Icon(Icons.document_scanner),
@@ -361,6 +384,23 @@ class _AnalysisHomePageState extends State<AnalysisHomePage> {
                             border: OutlineInputBorder(),
                             hintText: 'Rozpoznany FEN lub wklej własny',
                           ),
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            const Text('Na ruchu:'),
+                            const SizedBox(width: 12),
+                            DropdownButton<String>(
+                              value: _sideToMove,
+                              items: const [
+                                DropdownMenuItem(value: 'w', child: Text('Białe')),
+                                DropdownMenuItem(value: 'b', child: Text('Czarne')),
+                              ],
+                              onChanged: (value) {
+                                if (value != null) setState(() => _sideToMove = value);
+                              },
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 12),
                         FilledButton.icon(
