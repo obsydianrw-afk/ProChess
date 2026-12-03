@@ -9,6 +9,7 @@ const ortDist = resolve("node_modules/onnxruntime-web/dist");
 await mkdir(out, { recursive: true });
 await mkdir(join(out, "models"), { recursive: true });
 await mkdir(join(out, "ort"), { recursive: true });
+await cp(resolve("index.html"), join(out, "index.html"));
 await build({
   entryPoints: [resolve("scanner.js")],
   outfile: join(out, "scanner.bundle.js"),
