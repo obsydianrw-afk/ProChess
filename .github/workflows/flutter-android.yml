@@ -56,8 +56,10 @@ jobs:
           PY
           grep -nE 'repositories|mavenCentral|jcenter|classpath' "$STOCKFISH_GRADLE"
       - name: Build release APK
-        run: flutter build apk --release
+        run: |
+          flutter build apk --release --target-platform android-arm64
+          cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/ProChess_V1_arm64.apk
       - uses: actions/upload-artifact@v4
         with:
           name: prochess-v1-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: build/app/outputs/flutter-apk/ProChess_V1_arm64.apk
