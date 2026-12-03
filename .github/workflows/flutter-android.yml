@@ -37,14 +37,24 @@ jobs:
           cp -R /tmp/prochess_platform/android ./android
       - name: Resolve packages
         run: flutter pub get
+      - name: Analyze
+        run: flutter analyze
       - name: Patch legacy Stockfish Flutter Plus Android Gradle configuration
         run: |
           STOCKFISH_GRADLE="$(find "$PUB_CACHE/hosted/pub.dev" -path '*/stockfish_flutter_plus-*/android/build.gradle' -print -quit)"
           test -n "$STOCKFISH_GRADLE"
-          sed -i 's/jcenter()/mavenCentral()/g' "$STOCKFISH_GRADLE"
-          sed -i "/classpath 'com.android.tools.build:gradle:3.5.0'/d" "$STOCKFISH_GRADLE"
-      - name: Analyze
-        run: flutter analyze
+          echo "Patching $STOCKFISH_GRADLE"
+          python3 - "$STOCKFISH_GRADLE" <<'PY'
+          from pathlib import Path
+          import sys
+          path = Path(sys.argv[1])
+          source = path.read_text()
+          source = source.replace('jcenter()', 'mavenCentral()')
+          source = source.replace("classpath 'com.android.tools.build:gradle:3.5.0'", '')
+          path.write_text(source)
+          assert 'jcenter()' not in path.read_text()
+          PY
+          grep -nE 'repositories|mavenCentral|jcenter|classpath' "$STOCKFISH_GRADLE"
       - name: Build release APK
         run: flutter build apk --release
       - uses: actions/upload-artifact@v4
