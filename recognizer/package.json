@@ -1,0 +1,15 @@
+{
+  "name": "prochess-recognizer-assets",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@scoriiu/fenshot": "^1.0.0",
+    "onnxruntime-web": "^1.21.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0"
+  }
+}
