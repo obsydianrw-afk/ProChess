@@ -47,10 +47,10 @@ jobs:
           assert marker in source
           abi_config = '        ndk { abiFilters += "arm64-v8a" }' if path.suffix == '.kts' else '        ndk { abiFilters "arm64-v8a" }'
           if path.suffix == '.kts':
-              packaging = '    packaging {\\n        jniLibs {\\n            excludes += setOf("lib/armeabi-v7a/libstockfish.so", "lib/x86_64/libstockfish.so")\\n        }\\n    }\\n'
+              packaging = '    packaging {\n        jniLibs {\n            excludes += setOf("lib/armeabi-v7a/libstockfish.so", "lib/x86_64/libstockfish.so")\n        }\n    }\n'
           else:
-              packaging = '    packaging {\\n        jniLibs {\\n            excludes += ["lib/armeabi-v7a/libstockfish.so", "lib/x86_64/libstockfish.so"]\\n        }\\n    }\\n'
-          source = source.replace(marker, packaging + marker + '\\n' + abi_config, 1)
+              packaging = '    packaging {\n        jniLibs {\n            excludes += ["lib/armeabi-v7a/libstockfish.so", "lib/x86_64/libstockfish.so"]\n        }\n    }\n'
+          source = source.replace(marker, packaging + marker + '\n' + abi_config, 1)
           path.write_text(source)
           assert 'arm64-v8a' in path.read_text()
           assert 'lib/x86_64/libstockfish.so' in path.read_text()
