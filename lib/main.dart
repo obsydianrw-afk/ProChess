@@ -289,6 +289,7 @@ class _AnalysisHomePageState extends State<AnalysisHomePage> {
     _fenController.dispose();
     _engineSubscription?.cancel();
     _screenFramesSubscription?.cancel();
+    if (_liveCapture) { const MethodChannel('prochess/screen_capture').invokeMethod<void>('stop'); }
     _stockfish?.dispose();
     super.dispose();
   }
