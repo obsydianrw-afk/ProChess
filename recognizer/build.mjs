@@ -1,14 +1,11 @@
 import { build } from "esbuild";
 import { cp, mkdir } from "node:fs/promises";
-import { createRequire } from "node:module";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 
-const require = createRequire(import.meta.url);
 const root = resolve("..");
 const out = join(root, "assets/chess_recognition");
-const fenshotEntry = require.resolve("@scoriiu/fenshot");
-const fenshotRoot = resolve(dirname(fenshotEntry), "..");
-const ortDist = dirname(require.resolve("onnxruntime-web"));
+const fenshotRoot = resolve("node_modules/@scoriiu/fenshot");
+const ortDist = resolve("node_modules/onnxruntime-web/dist");
 await mkdir(out, { recursive: true });
 await mkdir(join(out, "models"), { recursive: true });
 await mkdir(join(out, "ort"), { recursive: true });
