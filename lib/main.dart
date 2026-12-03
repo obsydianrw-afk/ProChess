@@ -47,6 +47,7 @@ class _AnalysisHomePageState extends State<AnalysisHomePage> {
   bool _liveCapture = false;
   bool _liveScanBusy = false;
   String _sideToMove = 'w';
+  String? _lastLivePlacement;
   StreamSubscription<String>? _engineSubscription;
   File? _screenshot;
   String? _pendingImageData;
@@ -129,7 +130,10 @@ class _AnalysisHomePageState extends State<AnalysisHomePage> {
     if (file == null) return;
     final bytes = await file.readAsBytes();
     final extension = file.name.toLowerCase().split('.').last;
-    final mime = extension == 'png'\n        ? 'image/png'\n        : extension == 'webp'\n            ? 'image/webp'\n            : 'image/jpeg';
+    final mime = extension == 'png'
+        ? 'image/png'
+        : extension == 'webp'
+            : 'image/webp'\n            : 'image/jpeg';
     final dataUrl = 'data:$mime;base64,${base64Encode(bytes)}';
     setState(() {
       _screenshot = File(file.path);
@@ -150,6 +154,7 @@ class _AnalysisHomePageState extends State<AnalysisHomePage> {
         'window.proChessScan(' + jsonEncode(dataUrl) + ', ' + jsonEncode(_sideToMove) + ');',
       );
     } catch (error) {
+      _liveScanBusy = false;
       if (!mounted) return;
       setState(() {
         _recognizing = false;
@@ -171,8 +176,17 @@ class _AnalysisHomePageState extends State<AnalysisHomePage> {
         });
         return;
       }
-      final fen = result['fen'] as String;
+      var fen = result['fen'] as String;
       final reliable = result['reliable'] == true;
+      if (reliable && _liveCapture) {
+        final fields = fen.split(' ');
+        if (_lastLivePlacement != null && fields[0] != _lastLivePlacement) {
+          _sideToMove = _sideToMove == 'w' ? 'b' : 'w';
+          fields[1] = _sideToMove;
+          fen = fields.join(' ');
+        }
+        _lastLivePlacement = fields[0];
+      }
       final mean = ((result['meanConfidence'] as num?) ?? 0).toDouble();
       final minimum = ((result['minConfidence'] as num?) ?? 0).toDouble();
       setState(() {
