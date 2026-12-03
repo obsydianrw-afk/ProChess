@@ -19,6 +19,5 @@ await build({
   target: ["es2020"],
 });
 await cp(join(fenshotRoot, "model/chess-tiles-v2.onnx"), join(out, "models/chess-tiles-v2.onnx"));
-await cp(join(ortDist, "ort-wasm-simd.mjs"), join(out, "ort/ort-wasm-simd.mjs"));
 await cp(join(ortDist, "ort-wasm-simd.wasm"), join(out, "ort/ort-wasm-simd.wasm"));
 console.log("ProChess offline recognizer assets prepared.");
