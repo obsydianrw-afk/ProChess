@@ -7,7 +7,7 @@ const recognizer = createRecognizer({
   wasmPaths: "./ort/",
 });
 
-window.proChessScan = async (dataUrl) => {
+window.proChessScan = async (dataUrl, turn = 'w') => {
   try {
     recognizer.warmUp();
     const image = new Image();
@@ -19,7 +19,7 @@ window.proChessScan = async (dataUrl) => {
       return;
     }
     const oriented = resolveOrientation(result.placement);
-    const fen = placementToFen(oriented.placement, "w");
+    const fen = placementToFen(oriented.placement, turn);
     window.ProChess.postMessage(JSON.stringify({
       ok: true,
       fen,
