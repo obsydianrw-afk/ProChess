@@ -37,6 +37,12 @@ jobs:
           cp -R /tmp/prochess_platform/android ./android
       - name: Resolve packages
         run: flutter pub get
+      - name: Patch legacy Stockfish Flutter Plus Android Gradle configuration
+        run: |
+          STOCKFISH_GRADLE="$(find "$PUB_CACHE/hosted/pub.dev" -path '*/stockfish_flutter_plus-*/android/build.gradle' -print -quit)"
+          test -n "$STOCKFISH_GRADLE"
+          sed -i 's/jcenter()/mavenCentral()/g' "$STOCKFISH_GRADLE"
+          sed -i "/classpath 'com.android.tools.build:gradle:3.5.0'/d" "$STOCKFISH_GRADLE"
       - name: Analyze
         run: flutter analyze
       - name: Build release APK
