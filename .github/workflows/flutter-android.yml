@@ -39,13 +39,17 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          path = Path('android/app/build.gradle')
+          candidates = [Path('android/app/build.gradle.kts'), Path('android/app/build.gradle')]
+          path = next((candidate for candidate in candidates if candidate.exists()), None)
+          assert path is not None, 'Flutter Android app Gradle file not found'
           source = path.read_text()
           marker = '    defaultConfig {'
           assert marker in source
-          source = source.replace(marker, marker + '\n        ndk { abiFilters "arm64-v8a" }', 1)
+          abi_config = '        ndk { abiFilters += "arm64-v8a" }' if path.suffix == '.kts' else '        ndk { abiFilters "arm64-v8a" }'
+          source = source.replace(marker, marker + '\n' + abi_config, 1)
           path.write_text(source)
-          assert 'abiFilters "arm64-v8a"' in path.read_text()
+          assert 'arm64-v8a' in path.read_text()
+          print(f'ARM64 ABI filter added to {path}')
           PY
       - name: Resolve packages
         run: flutter pub get
