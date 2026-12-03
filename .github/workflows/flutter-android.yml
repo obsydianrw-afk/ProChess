@@ -46,10 +46,15 @@ jobs:
           marker = '    defaultConfig {'
           assert marker in source
           abi_config = '        ndk { abiFilters += "arm64-v8a" }' if path.suffix == '.kts' else '        ndk { abiFilters "arm64-v8a" }'
-          source = source.replace(marker, marker + '\n' + abi_config, 1)
+          if path.suffix == '.kts':
+              packaging = '    packaging {\\n        jniLibs {\\n            excludes += setOf("lib/armeabi-v7a/libstockfish.so", "lib/x86_64/libstockfish.so")\\n        }\\n    }\\n'
+          else:
+              packaging = '    packaging {\\n        jniLibs {\\n            excludes += ["lib/armeabi-v7a/libstockfish.so", "lib/x86_64/libstockfish.so"]\\n        }\\n    }\\n'
+          source = source.replace(marker, packaging + marker + '\\n' + abi_config, 1)
           path.write_text(source)
           assert 'arm64-v8a' in path.read_text()
-          print(f'ARM64 ABI filter added to {path}')
+          assert 'lib/x86_64/libstockfish.so' in path.read_text()
+          print(f'ARM64 ABI filter and native-library exclusions added to {path}')
           PY
       - name: Resolve packages
         run: flutter pub get
