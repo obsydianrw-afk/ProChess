@@ -48,6 +48,7 @@ class _AnalysisHomePageState extends State<AnalysisHomePage> {
   bool _liveScanBusy = false;
   String _sideToMove = 'w';
   String? _lastLivePlacement;
+  String? _lastAnalyzedFen;
   StreamSubscription<String>? _engineSubscription;
   File? _screenshot;
   String? _pendingImageData;
@@ -186,6 +187,8 @@ class _AnalysisHomePageState extends State<AnalysisHomePage> {
       }
       final mean = ((result['meanConfidence'] as num?) ?? 0).toDouble();
       final minimum = ((result['minConfidence'] as num?) ?? 0).toDouble();
+      final shouldAutoAnalyse = reliable && _liveCapture && fen != _lastAnalyzedFen;
+      if (shouldAutoAnalyse) _lastAnalyzedFen = fen;
       setState(() {
         _recognizing = false;
         if (reliable) _fenController.text = fen;
@@ -195,6 +198,7 @@ class _AnalysisHomePageState extends State<AnalysisHomePage> {
             'najsłabsze pole: ${(minimum * 100).toStringAsFixed(1)}% · '
             'widok: ${result['orientation'] ?? 'biały od dołu'}';
       });
+      if (shouldAutoAnalyse) unawaited(_analyse());
     } catch (error) {
       setState(() {
         _recognizing = false;
@@ -279,6 +283,7 @@ class _AnalysisHomePageState extends State<AnalysisHomePage> {
       _thinking = true;
       _analysis = 'Stockfish analizuje pozycję…';
     });
+    if (_thinking) engine.stdin = 'stop';
     engine.stdin = 'setoption name MultiPV value 3';
     engine.stdin = 'position fen $fen';
     engine.stdin = 'go depth 14';
